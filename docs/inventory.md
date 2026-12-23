@@ -8,7 +8,7 @@ Built from a scan of every file in the relevant system directories that no packa
 - **Drivers:** no new drivers were written. Upstream fixes backported and installed:
   - the `hid-asus` keyboard driver (DKMS package, our patch: backlight writes reach an autosuspended keyboard);
   - the `asusd` daemon (asusctl pull request #404);
-  - `libdisplay-info` (HDR from DisplayID 2.0) and an Umbriel test build with our two output fixes.
+  - `libdisplay-info` (HDR from DisplayID 2.0). Our two Umbriel output fixes are in the packaged version since 1.0.
   The `vmd` NVMe fix was a DKMS package until kernel 7.3.4 shipped it.
 
   One kernel fix was written and build-tested but **not** installed (`intel_pmc_core`, hardware-sleep counter). One diagnostic kernel module was built for the hibernate investigation and is not installed (`tools/hibtrace`).
@@ -43,10 +43,10 @@ Built from a scan of every file in the relevant system directories that no packa
 | Component | How installed | Fix | Until |
 |---|---|---|---|
 | ~~`vmd` kernel module~~ | ~~`vmd-mtl016-dkms`~~ **removed 2026-11-15** | 7307899e381c is in linux-cachyos 7.3.4 (stock `vmd_irq` takes the lock; ChangeLog-7.3.4) | Done ([40](research/40-refresh-and-review-2026-11-15.md)) |
-| `umbriel` | `/usr/local/libexec/umbriel-test` via `~/.config/systemd/user/umbriel.service.d/90-test-build.conf` (self-removes on failure) | umbriel #818 (VRR retry storm) + #819 (frame retry backoff), on main `2572005a` | Both PRs merged and packaged |
-| `libdisplay-info` | local package 0.3.0-1.3 | DisplayID 2.0 HDR metadata, so HDR works on the ATNA60DL01 ([37](research/37-umbriel-hdr.md)) | Upstream MR 210 released |
+| ~~`umbriel` test build~~ | ~~`/usr/local/libexec/umbriel-test`~~ **retired 2026-12-23** | umbriel #818 (VRR retry storm) and #819 (frame retry backoff) are in the packaged 1.1.0 | Done |
+| `libdisplay-info` | local package 0.4.0-1.2 (stock 0.4.0 still reports no HDR on this panel) | DisplayID 2.0 HDR metadata, so HDR works on the ATNA60DL01 ([37](research/37-umbriel-hdr.md)) | Upstream MR 210 released |
 | `asusd` | `/usr/local/libexec/asusd-pr404` via `/etc/systemd/system/asusd.service.d/50-pr404.conf` | asusctl PR #404: hidraw opened per write so the keyboard chips can sleep ([06](findings/06-keyboard-usb-blocks-deepest-idle.md)) | Arch ships asusctl with PR #404 (the health check warns on any asusctl update) |
-| `hid-asus` | `hid-asus-wake-dkms` (local package, `BUILD_EXCLUSIVE_KERNEL` 7.3.4-1; source `packaging/hid-asus-wake-dkms`) | Takes a runtime-PM reference around the worker's backlight/Fn-lock writes, so they reach an autosuspended keyboard (stock: `-108`) | Upstream patch tested, awaiting a Signed-off-by |
+| `hid-asus` | `hid-asus-wake-dkms` (local package, `BUILD_EXCLUSIVE_KERNEL` 7.3.9-1; source `packaging/hid-asus-wake-dkms`) | Takes a runtime-PM reference around the worker's backlight/Fn-lock writes, so they reach an autosuspended keyboard (stock: `-108`) | Upstream patch tested, awaiting a Signed-off-by |
 
 Not installed, ready for upstream: `upstream/0001-intel-pmc-hw-sleep-u32-truncation.patch`; draft CS35L56 thaw patch in research/25.
 

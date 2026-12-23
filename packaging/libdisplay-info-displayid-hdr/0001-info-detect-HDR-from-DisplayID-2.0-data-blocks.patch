@@ -1,8 +1,8 @@
 From ad61e4f38f61aa2e04a7d831d193f49dea85dd42 Mon Sep 17 00:00:00 2001
 From: zephyrus-g16-linux <noreply@localhost>
-Date: Sun, 15 Nov 2026 06:08:14 +0000
-Subject: [PATCH] info: detect HDR from DisplayID 2.0 data blocks (backport for
- 0.3.0)
+Date: Sun, 15 Nov 2026 14:08:14 +0800
+Subject: [PATCH] info: detect HDR from DisplayID 2.0 data blocks (for
+ 0.4.0)
 
 Some laptop OLED panels (e.g. Samsung ATNA60DL01 in the ASUS ROG
 Zephyrus G16 GU605) declare HDR only in a DisplayID 2.0 extension:
@@ -18,22 +18,18 @@ Display Parameters block: 10% window peak as desired max, full-screen as
 max frame-average, native minimum as min. BT.2020 YCbCr is only claimed
 when the interface supports a YCbCr encoding.
 
-Same ABI as 0.3.0: only internal structures change.
+Same ABI as 0.4.0: only internal structures change.
 
 Upstream: https://gitlab.freedesktop.org/emersion/libdisplay-info/-/merge_requests/210
 ---
- displayid2.c         | 80 ++++++++++++++++++++++++++++++++++++++++++++
- include/displayid2.h | 15 +++++++++
- info.c               | 77 ++++++++++++++++++++++++++++++++++++++++--
- 3 files changed, 170 insertions(+), 2 deletions(-)
 
 diff --git a/displayid2.c b/displayid2.c
-index 41167fa..2e61087 100644
+index 6ab9c7b..a7fc579 100644
 --- a/displayid2.c
 +++ b/displayid2.c
-@@ -13,6 +13,84 @@
-  */
- #define DISPLAYID2_MAX_SIZE 256
+@@ -34,6 +34,84 @@ add_failure(struct di_displayid2 *displayid2, const char fmt[], ...)
+ 	va_end(args);
+ }
  
 +/* IEEE 754 binary16 (used by the Display Parameters data block) to float */
 +static float
@@ -114,10 +110,10 @@ index 41167fa..2e61087 100644
 +}
 +
  static bool
- validate_checksum(const uint8_t *data, size_t size)
- {
-@@ -77,6 +155,8 @@ _di_displayid2_parse(struct di_displayid2 *displayid2, const uint8_t *data,
- 		return false;
+ parse_cta861_block(struct di_displayid2 *displayid2, struct di_displayid2_data_block *data_block,
+ 		   const uint8_t *data, size_t size)
+@@ -255,6 +333,8 @@ _di_displayid2_parse(struct di_displayid2 *displayid2, const uint8_t *data,
+ 		}
  	}
  
 +	parse_hdr_data_blocks(displayid2, data, section_size);
@@ -126,12 +122,12 @@ index 41167fa..2e61087 100644
  	return true;
  }
 diff --git a/include/displayid2.h b/include/displayid2.h
-index e82eae6..f03368f 100644
+index a58c87f..3577e60 100644
 --- a/include/displayid2.h
 +++ b/include/displayid2.h
-@@ -17,6 +17,21 @@ struct di_displayid2 {
- 	int revision;
- 	enum di_displayid2_product_primary_use_case product_primary_use_case;
+@@ -40,6 +40,21 @@ struct di_displayid2 {
+ 	struct di_displayid2_data_block *data_blocks[DISPLAYID2_MAX_DATA_BLOCKS + 1];
+ 	size_t data_blocks_len;
  
 +	/* Display Interface Features data block (0x26): colour space/EOTF
 +	 * combinations, as in upstream MR 210 (standard bitmap + additional
@@ -152,7 +148,7 @@ index e82eae6..f03368f 100644
  };
  
 diff --git a/info.c b/info.c
-index f901e06..62d3a51 100644
+index 08ef31b..6606f46 100644
 --- a/info.c
 +++ b/info.c
 @@ -4,6 +4,7 @@
@@ -163,7 +159,7 @@ index f901e06..62d3a51 100644
  #include "edid.h"
  #include "info.h"
  #include "memory-stream.h"
-@@ -64,6 +65,46 @@ di_edid_get_cta_data_block(const struct di_edid *edid,
+@@ -112,6 +113,46 @@ edid_get_cta_data_block(const struct di_edid *edid, enum di_cta_data_block_tag t
  	return NULL;
  }
  
@@ -210,10 +206,10 @@ index f901e06..62d3a51 100644
  static void
  derive_edid_hdr_static_metadata(const struct di_edid *edid,
  				struct di_hdr_static_metadata *hsm)
-@@ -75,8 +116,28 @@ derive_edid_hdr_static_metadata(const struct di_edid *edid,
+@@ -123,8 +164,28 @@ derive_edid_hdr_static_metadata(const struct di_edid *edid,
  	hsm->traditional_sdr = true;
  
- 	block = di_edid_get_cta_data_block(edid, DI_CTA_DATA_BLOCK_HDR_STATIC_METADATA);
+ 	block = edid_get_cta_data_block(edid, DI_CTA_DATA_BLOCK_HDR_STATIC_METADATA);
 -	if (!block)
 +	if (!block) {
 +		const struct di_displayid2 *d = edid_get_displayid2_with_features(edid);
@@ -240,10 +236,10 @@ index f901e06..62d3a51 100644
  
  	cta_hsm = di_cta_data_block_get_hdr_static_metadata(block);
  	assert(cta_hsm);
-@@ -156,8 +217,20 @@ derive_edid_supported_signal_colorimetry(const struct di_edid *edid,
+@@ -204,8 +265,20 @@ derive_edid_supported_signal_colorimetry(const struct di_edid *edid,
  	/* Defaults to all unsupported. */
  
- 	block = di_edid_get_cta_data_block(edid, DI_CTA_DATA_BLOCK_COLORIMETRY);
+ 	block = edid_get_cta_data_block(edid, DI_CTA_DATA_BLOCK_COLORIMETRY);
 -	if (!block)
 +	if (!block) {
 +		const struct di_displayid2 *d = edid_get_displayid2_with_features(edid);
@@ -262,6 +258,3 @@ index f901e06..62d3a51 100644
  
  	cm = di_cta_data_block_get_colorimetry(block);
  	assert(cm);
--- 
-2.56.0
-

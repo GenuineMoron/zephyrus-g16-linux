@@ -12,7 +12,7 @@
 | Umbriel | `umbriel color` showed `supported transfer functions: none` |
 
 ## Fix
-- [packaging/libdisplay-info-displayid-hdr](../../packaging/libdisplay-info-displayid-hdr/): 0.3.0 + one patch (same ABI). It adds a DisplayID 2.0 fallback, following upstream MR 210's interpretation. It also sets `type1` (MR 210 doesn't, so MR 210 alone would *not* enable HDR in wlroots), takes luminance from 0x21, and claims BT.2020 YCbCr only when the panel supports YCbCr. Installed as `libdisplay-info 0.3.0-1.3`.
+- [packaging/libdisplay-info-displayid-hdr](../../packaging/libdisplay-info-displayid-hdr/): 0.4.0 + one patch (same ABI, ported from 0.3.0 on 2026-12-23). It adds a DisplayID 2.0 fallback, following upstream MR 210's interpretation. It also sets `type1` (MR 210 doesn't, so MR 210 alone would *not* enable HDR in wlroots), takes luminance from 0x21, and claims BT.2020 YCbCr only when the panel supports YCbCr. Installed as `libdisplay-info 0.3.0-1.3`.
 - After installing, the compositor must restart, because a running process keeps the old library mapped. A compositor re-reads EDID only when a display connects. To force that without a restart, write `off` to the connector's `status`, send a synthetic `change <uuid> HOTPLUG=1` uevent (with a temporary /run/udev rule mapping `SYNTH_ARG_HOTPLUG` → `HOTPLUG`), then write `detect`. The kernel alone doesn't send a hotplug event for the forced off.
 
 ## Players
