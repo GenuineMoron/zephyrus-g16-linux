@@ -134,7 +134,10 @@ check_booted() {
     journalctl -k -b -q -g 'failed to set keyboard backlight' --no-pager 2>/dev/null | grep -q . \
         && fail "Keyboard backlight writes failed this boot (-108). Is the hid-asus wake fix built for this kernel?"
     # asusctl #690: ASUS keyboard firmware corrupting its USB context on resume.
-    journalctl -k -b -q -g 'invalid context state for evaluate context' --no-pager 2>/dev/null | grep -q . \
+    # Hibernate cuts the power, so every USB device is reset and logs this once on
+    # the way back. Only a warning that no hibernate explains is the firmware bug.
+    journalctl -k -b -q -o short-unix -g 'invalid context state for evaluate context|hibernation: hibernation exit' --no-pager 2>/dev/null \
+        | awk '/hibernation exit/ { if ($1 - t < 20) n = 0; next } { n++; t = $1 } END { exit !n }' \
         && fail "USB 'invalid context state' errors this boot (ASUS keyboard firmware bug, asusctl #690). Check the 10-asus-kbd-autosuspend sleep hook."
 
     # Key remaps (Fn row) live in udev's compiled hwdb. A source newer than the

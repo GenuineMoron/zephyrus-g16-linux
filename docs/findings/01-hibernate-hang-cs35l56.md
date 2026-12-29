@@ -59,10 +59,28 @@ The same class of bug has been reported upstream ("Root filesystem read access f
 
 ## Fix (workaround)
 
-[configs/usr/lib/systemd/system-sleep/30-cs35l56-hibernate](../../configs/usr/lib/systemd/system-sleep/30-cs35l56-hibernate) unbinds both amps from `/sys/bus/spi/drivers/cs35l56-hda`, only for the hibernate step. It does this for `SYSTEMD_SLEEP_ACTION=hibernate` or `hybrid-sleep`, which also covers the hibernate step of suspend-then-hibernate. It rebinds them afterwards.
+[configs/usr/lib/systemd/system-sleep/30-cs35l56-hibernate](../../configs/usr/lib/systemd/system-sleep/30-cs35l56-hibernate) detaches both amps for the hibernate step only and reattaches them afterwards. It does this for `SYSTEMD_SLEEP_ACTION=hibernate` or `hybrid-sleep`, which also covers the hibernate step of suspend-then-hibernate.
 
-- **Unbind order:** reverse order, because the two amps share a reset GPIO.
-- **Rebind cost:** the amps reload firmware and calibration in ~0.3 s.
+It detaches their parent, `CSC3556:00` on the `serial-multi-instantiate` driver, and the amps go with it. Reattaching reloads their firmware and calibration in about 0.3 s.
+
+### Why the parent (changed 2026-12-29)
+
+The first version unbound the two amps from `/sys/bus/spi/drivers/cs35l56-hda`. On kernel 7.3.9 hibernate still worked, but the speakers stayed off afterwards:
+
+```
+gpiochip_lock_as_irq: tried to flag a GPIO set as output for IRQ
+cs35l56-hda spi1-CSC3556:00-cs35l56-hda.0: Failed to get IRQ: -5
+```
+
+The amps share an interrupt on GPIO 386 (GPP_D_2). The register read all zeros after hibernate, which means output, and binding the amps again doesn't change that. The parent driver sets the pin up as an input when it creates the amps, so rebinding the parent fixes it.
+
+If your speakers are already off, this brings them back without a restart:
+
+```sh
+cd "/sys/bus/platform/drivers/Serial bus multi instantiate pseudo device driver"
+echo CSC3556:00 | sudo tee unbind
+echo CSC3556:00 | sudo tee bind
+```
 
 ## Verification (each with ~21 GB of 31 GB in use)
 
@@ -72,6 +90,8 @@ The same class of bug has been reported upstream ("Root filesystem read access f
 | `HibernateMode=shutdown` | powered off properly |
 | Real lid close, suspend-then-hibernate (2 min standby) | standby → hibernate → power button → restored; sound OK |
 | hibtrace watchdog in all of the above | never fired |
+
+Checked again on 2026-12-29 with kernel 7.3.9 and the parent detached, with little memory in use: hibernate, power button, both amps back, sound OK.
 
 ## Proper upstream fix (not done yet)
 

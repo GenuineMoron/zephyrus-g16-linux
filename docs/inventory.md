@@ -20,7 +20,7 @@ Built from a scan of every file in the relevant system directories that no packa
 
 | What | Path | Purpose | Repo |
 |---|---|---|---|
-| Speaker-amp hibernate fix | `/usr/lib/systemd/system-sleep/30-cs35l56-hibernate` | Unbinds the CS35L56 amps around hibernate (fixes the hang, [finding 01](findings/01-hibernate-hang-cs35l56.md)) | yes |
+| Speaker-amp hibernate fix | `/usr/lib/systemd/system-sleep/30-cs35l56-hibernate` | Detaches the CS35L56 amps around hibernate (fixes the hang, [finding 01](findings/01-hibernate-hang-cs35l56.md)) | yes |
 | Keyboard USB sleep guard | `/usr/lib/systemd/system-sleep/10-asus-kbd-autosuspend` | Wakes the ASUS keyboard/Slash chips before system sleep, autosuspend after ([06](findings/06-keyboard-usb-blocks-deepest-idle.md)) | yes |
 | Standby logger | `/usr/lib/systemd/system-sleep/40-sleep-stats` | Per-stretch S0ix, watts, EC flags, RAPL, details on bad stretches | yes |
 | Lock before hibernate | `/usr/lib/systemd/system-sleep/50-lock-before-hibernate` | Short sleeps need no password; hibernate always comes back locked | yes |
